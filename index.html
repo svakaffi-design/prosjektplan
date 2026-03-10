@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notattavle</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f0e8;
+    --surface: #fffdf7;
+    --ink: #1a1714;
+    --ink-soft: #6b6560;
+    --accent: #c8502a;
+    --accent2: #3a6b8a;
+    --tab-bg: #e8e2d6;
+    --tab-active: #fffdf7;
+    --border: #d4cdc0;
+    --shadow: rgba(26,23,20,0.12);
+    --box-colors: #fef9e7, #e8f4fd, #fdf0f0, #f0fdf4, #fdf4e3, #f3f0fd;
+  }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ---- HEADER ---- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px 0;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 6px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #a8401e; border-color: #a8401e; }
+
+  /* ---- TABS ---- */
+  .tab-strip {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 10px 20px 0;
+    overflow-x: auto;
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+
+  .tab-strip::-webkit-scrollbar { display: none; }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px 8px;
+    background: var(--tab-bg);
+    border: 1.5px solid var(--border);
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+    transition: all 0.15s;
+    min-width: 90px;
+    max-width: 180px;
+    position: relative;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .tab:hover { background: #ddd7c8; color: var(--ink); }
+
+  .tab.active {
+    background: var(--tab-active);
+    color: var(--ink);
+    border-color: var(--border);
+    z-index: 2;
+  }
+
+  .tab-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .tab-label-input {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    width: 100%;
+    min-width: 60px;
+  }
+
+  .tab-close {
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0.4;
+    flex-shrink: 0;
+    transition: opacity 0.15s;
+  }
+
+  .tab:hover .tab-close { opacity: 0.8; }
+  .tab-close:hover { opacity: 1 !important; color: var(--accent); }
+
+  .tab-add {
+    padding: 7px 12px 8px;
+    background: transparent;
+    border: 1.5px dashed var(--border);
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--ink-soft);
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+
+  .tab-add:hover { border-color: var(--accent); color: var(--accent); background: #fdf0ed; }
+
+  /* ---- CANVAS AREA ---- */
+  .canvas-wrapper {
+    flex: 1;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 0 8px 8px 8px;
+    margin: 0 20px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .canvas-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(circle, var(--border) 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .canvas-pane {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+
+  .canvas-pane.active { display: block; }
+
+  /* ---- STICKY BOXES ---- */
+  .box {
+    position: absolute;
+    min-width: 160px;
+    min-height: 80px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(0,0,0,0.12);
+    box-shadow: 3px 4px 14px var(--shadow), 0 1px 3px var(--shadow);
+    display: flex;
+    flex-direction: column;
+    cursor: grab;
+    transition: box-shadow 0.15s;
+    z-index: 1;
+  }
+
+  .box:hover { box-shadow: 5px 7px 22px var(--shadow), 0 2px 6px var(--shadow); z-index: 10; }
+  .box.dragging { cursor: grabbing; z-index: 100; box-shadow: 10px 14px 40px var(--shadow); }
+  .box.selected { outline: 2px solid var(--accent2); outline-offset: 1px; z-index: 50; }
+
+  .box-header {
+    padding: 6px 8px 4px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-bottom: 1px solid rgba(0,0,0,0.08);
+    cursor: grab;
+  }
+
+  .box.dragging .box-header { cursor: grabbing; }
+
+  .box-drag-handle {
+    font-size: 12px;
+    opacity: 0.35;
+    letter-spacing: -1px;
+  }
+
+  .box-color-dots {
+    display: flex;
+    gap: 3px;
+    margin-left: auto;
+  }
+
+  .color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 1px solid rgba(0,0,0,0.15);
+    flex-shrink: 0;
+    transition: transform 0.1s;
+  }
+
+  .color-dot:hover { transform: scale(1.3); }
+
+  .box-delete {
+    font-size: 13px;
+    opacity: 0.3;
+    cursor: pointer;
+    transition: opacity 0.15s, color 0.15s;
+    line-height: 1;
+    margin-left: 4px;
+  }
+
+  .box-delete:hover { opacity: 1; color: var(--accent); }
+
+  .box-content {
+    flex: 1;
+    padding: 10px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink);
+    outline: none;
+    resize: none;
+    overflow: auto;
+    background: transparent;
+    border: none;
+    cursor: text;
+  }
+
+  .box-resize {
+    position: absolute;
+    bottom: 3px;
+    right: 3px;
+    width: 14px;
+    height: 14px;
+    cursor: se-resize;
+    opacity: 0.3;
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .box-resize:hover { opacity: 0.7; }
+
+  /* ---- EMPTY STATE ---- */
+  .empty-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    flex-direction: column;
+    gap: 8px;
+    opacity: 0.35;
+  }
+
+  .empty-hint .icon { font-size: 40px; }
+
+  .empty-hint p {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-style: italic;
+    color: var(--ink-soft);
+  }
+
+  /* ---- SCROLLBAR ---- */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">nota<span>.</span>tavle</div>
+  <div class="toolbar">
+    <button class="btn primary" id="addBox">+ Ny boks</button>
+    <button class="btn" id="clearCanvas">Tøm fane</button>
+  </div>
+</header>
+
+<div class="tab-strip" id="tabStrip">
+  <button class="tab-add" id="addTab" title="Ny fane">+</button>
+</div>
+
+<div class="canvas-wrapper" id="canvasWrapper">
+  <div class="canvas-bg"></div>
+</div>
+
+<script>
+const BOX_COLORS = [
+  '#fef9e7', '#e8f4fd', '#fdf0f0', '#f0fdf4', '#fdf4e3', '#f3f0fd',
+  '#fff', '#f0f0f0'
+];
+
+const DOT_COLORS = ['#fbbf24','#60a5fa','#f87171','#34d399','#fb923c','#a78bfa'];
+
+let tabs = [];
+let activeTabId = null;
+let boxCounter = 0;
+
+const tabStrip = document.getElementById('tabStrip');
+const addTabBtn = document.getElementById('addTab');
+const canvasWrapper = document.getElementById('canvasWrapper');
+
+function uid() { return 'id_' + (++boxCounter) + '_' + Date.now(); }
+
+// ---- TAB MANAGEMENT ----
+
+function createTab(name) {
+  const id = uid();
+  const pane = document.createElement('div');
+  pane.className = 'canvas-pane';
+  pane.id = 'pane_' + id;
+  canvasWrapper.appendChild(pane);
+
+  tabs.push({ id, name: name || ('Fane ' + tabs.length), pane, boxes: [] });
+  renderTabs();
+  switchTab(id);
+}
+
+function renderTabs() {
+  // Remove old tab elements (not the add button)
+  tabStrip.querySelectorAll('.tab').forEach(el => el.remove());
+
+  tabs.forEach(tab => {
+    const el = document.createElement('div');
+    el.className = 'tab' + (tab.id === activeTabId ? ' active' : '');
+    el.dataset.id = tab.id;
+
+    const label = document.createElement('span');
+    label.className = 'tab-label';
+    label.textContent = tab.name;
+    label.title = 'Dobbeltklikk for å gi nytt navn';
+
+    label.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      const input = document.createElement('input');
+      input.className = 'tab-label-input';
+      input.value = tab.name;
+      label.replaceWith(input);
+      input.focus();
+      input.select();
+
+      function commit() {
+        tab.name = input.value.trim() || tab.name;
+        input.replaceWith(label);
+        label.textContent = tab.name;
+      }
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') input.blur();
+        if (e.key === 'Escape') { input.value = tab.name; input.blur(); }
+        e.stopPropagation();
+      });
+    });
+
+    const close = document.createElement('span');
+    close.className = 'tab-close';
+    close.textContent = '×';
+    close.title = 'Slett fane';
+    close.addEventListener('click', e => { e.stopPropagation(); deleteTab(tab.id); });
+
+    el.appendChild(label);
+    if (tabs.length > 1) el.appendChild(close);
+
+    el.addEventListener('click', () => switchTab(tab.id));
+    tabStrip.insertBefore(el, addTabBtn);
+  });
+}
+
+function switchTab(id) {
+  activeTabId = id;
+  tabs.forEach(t => {
+    t.pane.classList.toggle('active', t.id === id);
+  });
+  renderTabs();
+  updateEmptyHint();
+}
+
+function deleteTab(id) {
+  if (tabs.length === 1) return;
+  const idx = tabs.findIndex(t => t.id === id);
+  const tab = tabs[idx];
+  tab.pane.remove();
+  tabs.splice(idx, 1);
+  activeTabId = tabs[Math.max(0, idx - 1)].id;
+  renderTabs();
+  switchTab(activeTabId);
+}
+
+// ---- BOX MANAGEMENT ----
+
+function activePane() {
+  const tab = tabs.find(t => t.id === activeTabId);
+  return tab ? tab.pane : null;
+}
+
+function createBox(x, y, color) {
+  const pane = activePane();
+  if (!pane) return;
+
+  const id = uid();
+  const bg = color || BOX_COLORS[Math.floor(Math.random() * BOX_COLORS.length)];
+
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.id = 'box_' + id;
+  box.style.left = x + 'px';
+  box.style.top = y + 'px';
+  box.style.width = '220px';
+  box.style.minHeight = '100px';
+  box.style.background = bg;
+
+  box.innerHTML = `
+    <div class="box-header">
+      <span class="box-drag-handle">⠿⠿</span>
+      <div class="box-color-dots">
+        ${DOT_COLORS.map((c, i) => `<span class="color-dot" style="background:${c}" data-color="${BOX_COLORS[i] || '#fff'}"></span>`).join('')}
+      </div>
+      <span class="box-delete" title="Slett">×</span>
+    </div>
+    <div class="box-content" contenteditable="true" spellcheck="false" placeholder="Skriv her..."></div>
+    <div class="box-resize" title="Endre størrelse">⇲</div>
+  `;
+
+  // Delete
+  box.querySelector('.box-delete').addEventListener('click', e => {
+    e.stopPropagation();
+    box.remove();
+    updateEmptyHint();
+  });
+
+  // Color dots
+  box.querySelectorAll('.color-dot').forEach(dot => {
+    dot.addEventListener('click', e => {
+      e.stopPropagation();
+      const bg = BOX_COLORS[Array.from(box.querySelectorAll('.color-dot')).indexOf(dot)];
+      box.style.background = bg || '#fff';
+    });
+  });
+
+  // Drag
+  makeDraggable(box, box.querySelector('.box-header'), pane);
+
+  // Resize
+  makeResizable(box, box.querySelector('.box-resize'));
+
+  // Select
+  box.addEventListener('mousedown', () => {
+    pane.querySelectorAll('.box.selected').forEach(b => b.classList.remove('selected'));
+    box.classList.add('selected');
+  });
+
+  pane.appendChild(box);
+
+  const content = box.querySelector('.box-content');
+  setTimeout(() => content.focus(), 50);
+
+  updateEmptyHint();
+  return box;
+}
+
+function makeDraggable(box, handle, pane) {
+  let startX, startY, startLeft, startTop, dragging = false;
+
+  handle.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('box-delete') ||
+        e.target.classList.contains('color-dot')) return;
+
+    dragging = true;
+    box.classList.add('dragging');
+    startX = e.clientX;
+    startY = e.clientY;
+    startLeft = parseInt(box.style.left) || 0;
+    startTop = parseInt(box.style.top) || 0;
+
+    const bounds = pane.getBoundingClientRect();
+
+    function onMove(e) {
+      if (!dragging) return;
+      let nx = startLeft + (e.clientX - startX);
+      let ny = startTop + (e.clientY - startY);
+      nx = Math.max(0, Math.min(nx, bounds.width - 30));
+      ny = Math.max(0, Math.min(ny, bounds.height - 30));
+      box.style.left = nx + 'px';
+      box.style.top = ny + 'px';
+    }
+
+    function onUp() {
+      dragging = false;
+      box.classList.remove('dragging');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    e.preventDefault();
+  });
+}
+
+function makeResizable(box, handle) {
+  let startX, startY, startW, startH;
+
+  handle.addEventListener('mousedown', e => {
+    startX = e.clientX;
+    startY = e.clientY;
+    startW = box.offsetWidth;
+    startH = box.offsetHeight;
+
+    function onMove(e) {
+      const nw = Math.max(140, startW + (e.clientX - startX));
+      const nh = Math.max(80, startH + (e.clientY - startY));
+      box.style.width = nw + 'px';
+      box.style.height = nh + 'px';
+    }
+
+    function onUp() {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    e.stopPropagation();
+    e.preventDefault();
+  });
+}
+
+function updateEmptyHint() {
+  const pane = activePane();
+  if (!pane) return;
+
+  let hint = pane.querySelector('.empty-hint');
+  const hasBoxes = pane.querySelector('.box');
+
+  if (!hasBoxes && !hint) {
+    hint = document.createElement('div');
+    hint.className = 'empty-hint';
+    hint.innerHTML = `<div class="icon">📝</div><p>Klikk "+ Ny boks" for å komme i gang</p>`;
+    pane.appendChild(hint);
+  } else if (hasBoxes && hint) {
+    hint.remove();
+  }
+}
+
+// ---- TOOLBAR ----
+
+document.getElementById('addBox').addEventListener('click', () => {
+  const pane = activePane();
+  if (!pane) return;
+  const rect = canvasWrapper.getBoundingClientRect();
+  const x = 40 + Math.random() * Math.max(0, rect.width - 280);
+  const y = 40 + Math.random() * Math.max(0, rect.height - 160);
+  createBox(Math.round(x), Math.round(y));
+});
+
+document.getElementById('clearCanvas').addEventListener('click', () => {
+  const pane = activePane();
+  if (!pane) return;
+  if (!confirm('Slette alle bokser i denne fanen?')) return;
+  pane.querySelectorAll('.box').forEach(b => b.remove());
+  updateEmptyHint();
+});
+
+addTabBtn.addEventListener('click', () => createTab());
+
+// Deselect on canvas click
+canvasWrapper.addEventListener('mousedown', e => {
+  if (e.target === canvasWrapper || e.target.classList.contains('canvas-pane') || e.target.classList.contains('canvas-bg')) {
+    activePane()?.querySelectorAll('.box.selected').forEach(b => b.classList.remove('selected'));
+  }
+});
+
+// ---- INIT ----
+createTab('Fane 1');
+</script>
+</body>
+</html>
