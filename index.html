@@ -112,7 +112,7 @@
     white-space: nowrap;
   }
 
-  .tab:hover { background: #ddd7c8; color: var(--ink); }
+  .tab:hover { background: #222; color: var(--ink); }
 
   .tab.active {
     background: var(--tab-active);
@@ -128,6 +128,16 @@
     min-width: 0;
   }
 
+  /* Rename hint on hover */
+  .tab.active .tab-label::after {
+    content: ' ✎';
+    opacity: 0;
+    font-size: 10px;
+    color: var(--ink-soft);
+    transition: opacity 0.15s;
+  }
+  .tab.active:hover .tab-label::after { opacity: 0.5; }
+
   .tab-label-input {
     font-family: 'DM Mono', monospace;
     font-size: 12px;
@@ -137,6 +147,7 @@
     color: var(--ink);
     width: 100%;
     min-width: 60px;
+    caret-color: var(--accent);
   }
 
   .tab-close {
@@ -163,7 +174,7 @@
     flex-shrink: 0;
   }
 
-  .tab-add:hover { border-color: var(--accent); color: var(--accent); background: #fdf0ed; }
+  .tab-add:hover { border-color: var(--accent); color: var(--accent); }
 
   /* ---- CANVAS AREA ---- */
   .canvas-wrapper {
@@ -179,8 +190,7 @@
   .canvas-bg {
     position: absolute;
     inset: 0;
-    background-image:
-      radial-gradient(circle, #2a2a2a 1px, transparent 1px);
+    background-image: radial-gradient(circle, #2a2a2a 1px, transparent 1px);
     background-size: 28px 28px;
     opacity: 0.5;
     pointer-events: none;
@@ -207,10 +217,11 @@
     cursor: grab;
     transition: box-shadow 0.15s;
     z-index: 1;
+    touch-action: none; /* allow JS touch handling */
   }
 
   .box:hover { box-shadow: 5px 7px 22px var(--shadow), 0 2px 6px var(--shadow); z-index: 10; }
-  .box.dragging { cursor: grabbing; z-index: 100; box-shadow: 10px 14px 40px var(--shadow); }
+  .box.dragging { cursor: grabbing; z-index: 100; box-shadow: 10px 14px 40px var(--shadow); opacity: 0.92; }
   .box.selected { outline: 2px solid var(--accent2); outline-offset: 1px; z-index: 50; }
 
   .box-header {
@@ -220,6 +231,8 @@
     gap: 4px;
     border-bottom: 1px solid rgba(0,0,0,0.08);
     cursor: grab;
+    /* larger touch target on mobile */
+    min-height: 36px;
   }
 
   .box.dragging .box-header { cursor: grabbing; }
@@ -228,6 +241,7 @@
     font-size: 12px;
     opacity: 0.35;
     letter-spacing: -1px;
+    padding: 4px 2px; /* bigger touch area */
   }
 
   .box-color-dots {
@@ -255,6 +269,7 @@
     transition: opacity 0.15s, color 0.15s;
     line-height: 1;
     margin-left: 4px;
+    padding: 4px; /* bigger touch area */
   }
 
   .box-delete:hover { opacity: 1; color: var(--accent); }
@@ -278,14 +293,15 @@
     position: absolute;
     bottom: 3px;
     right: 3px;
-    width: 14px;
-    height: 14px;
+    width: 22px;
+    height: 22px;
     cursor: se-resize;
     opacity: 0.3;
     font-size: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
+    touch-action: none;
   }
 
   .box-resize:hover { opacity: 0.7; }
@@ -316,6 +332,16 @@
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ---- MOBILE ---- */
+  @media (max-width: 600px) {
+    header { padding: 10px 12px 0; }
+    .logo { font-size: 18px; }
+    .btn { font-size: 10px; padding: 5px 10px; }
+    .canvas-wrapper { margin: 0 10px 14px; }
+    .tab-strip { padding: 8px 10px 0; }
+    .box-content { font-size: 14px; } /* easier to read/tap */
+  }
 </style>
 </head>
 <body>
@@ -362,14 +388,12 @@ function createTab(name) {
   pane.className = 'canvas-pane';
   pane.id = 'pane_' + id;
   canvasWrapper.appendChild(pane);
-
   tabs.push({ id, name: name || ('Fane ' + tabs.length), pane, boxes: [] });
   renderTabs();
   switchTab(id);
 }
 
 function renderTabs() {
-  // Remove old tab elements (not the add button)
   tabStrip.querySelectorAll('.tab').forEach(el => el.remove());
 
   tabs.forEach(tab => {
@@ -382,19 +406,25 @@ function renderTabs() {
     label.textContent = tab.name;
     label.title = 'Dobbeltklikk for å gi nytt navn';
 
-    label.addEventListener('dblclick', e => {
+    // --- Rename on double-click (desktop) or double-tap (mobile) ---
+    let lastTap = 0;
+    function startRename(e) {
       e.stopPropagation();
+      // Switch to this tab first
+      if (tab.id !== activeTabId) switchTab(tab.id);
+
       const input = document.createElement('input');
       input.className = 'tab-label-input';
       input.value = tab.name;
+      input.style.width = Math.max(60, tab.name.length * 8) + 'px';
       label.replaceWith(input);
       input.focus();
       input.select();
 
       function commit() {
-        tab.name = input.value.trim() || tab.name;
-        input.replaceWith(label);
-        label.textContent = tab.name;
+        const newName = input.value.trim();
+        if (newName) tab.name = newName;
+        renderTabs();
       }
       input.addEventListener('blur', commit);
       input.addEventListener('keydown', e => {
@@ -402,6 +432,17 @@ function renderTabs() {
         if (e.key === 'Escape') { input.value = tab.name; input.blur(); }
         e.stopPropagation();
       });
+    }
+
+    label.addEventListener('dblclick', startRename);
+
+    // Double-tap for mobile
+    label.addEventListener('touchend', e => {
+      const now = Date.now();
+      if (now - lastTap < 320) {
+        startRename(e);
+      }
+      lastTap = now;
     });
 
     const close = document.createElement('span');
@@ -412,7 +453,6 @@ function renderTabs() {
 
     el.appendChild(label);
     if (tabs.length > 1) el.appendChild(close);
-
     el.addEventListener('click', () => switchTab(tab.id));
     tabStrip.insertBefore(el, addTabBtn);
   });
@@ -420,9 +460,7 @@ function renderTabs() {
 
 function switchTab(id) {
   activeTabId = id;
-  tabs.forEach(t => {
-    t.pane.classList.toggle('active', t.id === id);
-  });
+  tabs.forEach(t => t.pane.classList.toggle('active', t.id === id));
   renderTabs();
   updateEmptyHint();
 }
@@ -430,8 +468,7 @@ function switchTab(id) {
 function deleteTab(id) {
   if (tabs.length === 1) return;
   const idx = tabs.findIndex(t => t.id === id);
-  const tab = tabs[idx];
-  tab.pane.remove();
+  tabs[idx].pane.remove();
   tabs.splice(idx, 1);
   activeTabId = tabs[Math.max(0, idx - 1)].id;
   renderTabs();
@@ -465,11 +502,11 @@ function createBox(x, y, color) {
     <div class="box-header">
       <span class="box-drag-handle">⠿⠿</span>
       <div class="box-color-dots">
-        ${DOT_COLORS.map((c, i) => `<span class="color-dot" style="background:${c}" data-color="${BOX_COLORS[i] || '#fff'}"></span>`).join('')}
+        ${DOT_COLORS.map((c, i) => `<span class="color-dot" style="background:${c}" data-idx="${i}"></span>`).join('')}
       </div>
       <span class="box-delete" title="Slett">×</span>
     </div>
-    <div class="box-content" contenteditable="true" spellcheck="false" placeholder="Skriv her..."></div>
+    <div class="box-content" contenteditable="true" spellcheck="false"></div>
     <div class="box-resize" title="Endre størrelse">⇲</div>
   `;
 
@@ -482,24 +519,28 @@ function createBox(x, y, color) {
 
   // Color dots
   box.querySelectorAll('.color-dot').forEach(dot => {
-    dot.addEventListener('click', e => {
+    const handler = e => {
       e.stopPropagation();
-      const bg = BOX_COLORS[Array.from(box.querySelectorAll('.color-dot')).indexOf(dot)];
-      box.style.background = bg || '#fff';
-    });
+      const idx = parseInt(dot.dataset.idx);
+      box.style.background = BOX_COLORS[idx] || '#fff';
+    };
+    dot.addEventListener('click', handler);
+    dot.addEventListener('touchend', handler);
   });
 
-  // Drag
+  // Drag (mouse + touch)
   makeDraggable(box, box.querySelector('.box-header'), pane);
 
-  // Resize
+  // Resize (mouse + touch)
   makeResizable(box, box.querySelector('.box-resize'));
 
-  // Select
-  box.addEventListener('mousedown', () => {
+  // Select on mousedown/touchstart
+  const selectBox = () => {
     pane.querySelectorAll('.box.selected').forEach(b => b.classList.remove('selected'));
     box.classList.add('selected');
-  });
+  };
+  box.addEventListener('mousedown', selectBox);
+  box.addEventListener('touchstart', selectBox, { passive: true });
 
   pane.appendChild(box);
 
@@ -510,80 +551,113 @@ function createBox(x, y, color) {
   return box;
 }
 
+// ---- DRAG (mouse + touch) ----
 function makeDraggable(box, handle, pane) {
-  let startX, startY, startLeft, startTop, dragging = false;
+  function startDrag(clientX, clientY) {
+    const startLeft = parseInt(box.style.left) || 0;
+    const startTop  = parseInt(box.style.top) || 0;
+    const startX = clientX;
+    const startY = clientY;
+    box.classList.add('dragging');
+
+    function move(cx, cy) {
+      const bounds = pane.getBoundingClientRect();
+      let nx = startLeft + (cx - startX);
+      let ny = startTop  + (cy - startY);
+      nx = Math.max(0, Math.min(nx, bounds.width - 30));
+      ny = Math.max(0, Math.min(ny, bounds.height - 30));
+      box.style.left = nx + 'px';
+      box.style.top  = ny + 'px';
+    }
+
+    // Mouse
+    function onMouseMove(e) { move(e.clientX, e.clientY); }
+    function onMouseUp() {
+      box.classList.remove('dragging');
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    // Touch
+    function onTouchMove(e) {
+      e.preventDefault();
+      move(e.touches[0].clientX, e.touches[0].clientY);
+    }
+    function onTouchEnd() {
+      box.classList.remove('dragging');
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+    }
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+  }
 
   handle.addEventListener('mousedown', e => {
     if (e.target.classList.contains('box-delete') ||
         e.target.classList.contains('color-dot')) return;
-
-    dragging = true;
-    box.classList.add('dragging');
-    startX = e.clientX;
-    startY = e.clientY;
-    startLeft = parseInt(box.style.left) || 0;
-    startTop = parseInt(box.style.top) || 0;
-
-    const bounds = pane.getBoundingClientRect();
-
-    function onMove(e) {
-      if (!dragging) return;
-      let nx = startLeft + (e.clientX - startX);
-      let ny = startTop + (e.clientY - startY);
-      nx = Math.max(0, Math.min(nx, bounds.width - 30));
-      ny = Math.max(0, Math.min(ny, bounds.height - 30));
-      box.style.left = nx + 'px';
-      box.style.top = ny + 'px';
-    }
-
-    function onUp() {
-      dragging = false;
-      box.classList.remove('dragging');
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    }
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
     e.preventDefault();
+    startDrag(e.clientX, e.clientY);
   });
+
+  handle.addEventListener('touchstart', e => {
+    if (e.target.classList.contains('box-delete') ||
+        e.target.classList.contains('color-dot')) return;
+    // Don't preventDefault here so tap-to-focus still works,
+    // but we do capture for drag
+    startDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
 }
 
+// ---- RESIZE (mouse + touch) ----
 function makeResizable(box, handle) {
-  let startX, startY, startW, startH;
+  function startResize(clientX, clientY) {
+    const startX = clientX;
+    const startY = clientY;
+    const startW = box.offsetWidth;
+    const startH = box.offsetHeight;
+
+    function move(cx, cy) {
+      box.style.width  = Math.max(140, startW + (cx - startX)) + 'px';
+      box.style.height = Math.max(80,  startH + (cy - startY)) + 'px';
+    }
+
+    function onMouseMove(e) { move(e.clientX, e.clientY); }
+    function onMouseUp() {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+
+    function onTouchMove(e) { e.preventDefault(); move(e.touches[0].clientX, e.touches[0].clientY); }
+    function onTouchEnd() {
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+    }
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+  }
 
   handle.addEventListener('mousedown', e => {
-    startX = e.clientX;
-    startY = e.clientY;
-    startW = box.offsetWidth;
-    startH = box.offsetHeight;
-
-    function onMove(e) {
-      const nw = Math.max(140, startW + (e.clientX - startX));
-      const nh = Math.max(80, startH + (e.clientY - startY));
-      box.style.width = nw + 'px';
-      box.style.height = nh + 'px';
-    }
-
-    function onUp() {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    }
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-    e.stopPropagation();
-    e.preventDefault();
+    e.stopPropagation(); e.preventDefault();
+    startResize(e.clientX, e.clientY);
   });
+
+  handle.addEventListener('touchstart', e => {
+    e.stopPropagation();
+    startResize(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
 }
 
 function updateEmptyHint() {
   const pane = activePane();
   if (!pane) return;
-
   let hint = pane.querySelector('.empty-hint');
   const hasBoxes = pane.querySelector('.box');
-
   if (!hasBoxes && !hint) {
     hint = document.createElement('div');
     hint.className = 'empty-hint';
@@ -595,7 +669,6 @@ function updateEmptyHint() {
 }
 
 // ---- TOOLBAR ----
-
 document.getElementById('addBox').addEventListener('click', () => {
   const pane = activePane();
   if (!pane) return;
@@ -615,9 +688,10 @@ document.getElementById('clearCanvas').addEventListener('click', () => {
 
 addTabBtn.addEventListener('click', () => createTab());
 
-// Deselect on canvas click
 canvasWrapper.addEventListener('mousedown', e => {
-  if (e.target === canvasWrapper || e.target.classList.contains('canvas-pane') || e.target.classList.contains('canvas-bg')) {
+  if (e.target === canvasWrapper ||
+      e.target.classList.contains('canvas-pane') ||
+      e.target.classList.contains('canvas-bg')) {
     activePane()?.querySelectorAll('.box.selected').forEach(b => b.classList.remove('selected'));
   }
 });
